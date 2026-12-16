@@ -6,12 +6,11 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingRegressor
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix, r2_score
 from sklearn.decomposition import PCA
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -31,7 +30,7 @@ st.markdown("""
     html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
     h1, h2, h3 { font-family: 'Syne', sans-serif !important; }
 
-    .stApp { background: linear-gradient(135deg, #0a1a0f 0%, #0d2416 50%, #0a1a0f 100%); color: #FFFFFF; }
+    .stApp { background: linear-gradient(135deg, #0a1a0f 0%, #0d2416 50%, #0a1a0f 100%); color: #e8f5e9; }
 
     section[data-testid="stSidebar"] {
         background: linear-gradient(180deg, #081510 0%, #0d2416 100%);
@@ -154,6 +153,39 @@ def generate_dataset(n=500, seed=42):
     return df
 
 
+def name_segments(profile, data):
+    """Give every segment a unique, data-based name.
+    Rules are checked in order; a segment that matches a name already used gets
+    the next rule, and the last resort names it after its most distinctive feature."""
+    feats = ["Env_Concern","Eco_Knowledge","Brand_Trust","Price_Sensitivity",
+             "Digital_Engagement","Social_Influence"]
+    z = (profile[feats] - data[feats].mean()) / data[feats].std()
+    nice = {"Env_Concern":"Env. Concern","Eco_Knowledge":"Eco-Knowledge","Brand_Trust":"Brand Trust",
+            "Price_Sensitivity":"Price Sensitivity","Digital_Engagement":"Digital Engagement",
+            "Social_Influence":"Social Influence"}
+    rules = [
+        ("🌍 Committed Green Champions",     lambda r: r["Env_Concern"] > 0.4 and r["Brand_Trust"] > 0.4),
+        ("😐 Indifferent Conventionals",     lambda r: r["Env_Concern"] < -0.4 and r["Brand_Trust"] < -0.4),
+        ("💸 Budget-Conscious Eco Aspirants", lambda r: r["Price_Sensitivity"] > 0.4),
+        ("📱 Digital-Native Eco Explorers",  lambda r: r["Digital_Engagement"] > 0.4),
+        ("🤝 Trust-Led Pragmatists",         lambda r: r["Brand_Trust"] > 0.4 and r["Env_Concern"] < 0),
+        ("🌿 Concerned but Sceptical",       lambda r: r["Env_Concern"] > 0.2 and r["Brand_Trust"] < -0.4),
+    ]
+    names, used = {}, set()
+    order = z.abs().max(axis=1).sort_values(ascending=False).index   # most distinctive first
+    for seg in order:
+        r = z.loc[seg]
+        lbl = next((n for n, rule in rules if n not in used and rule(r)), None)
+        if lbl is None:
+            top = r.abs().idxmax()
+            lbl = f"🌱 {'High' if r[top] > 0 else 'Low'} {nice[top]} Group"
+            k = 2
+            while lbl in used:
+                lbl = f"🌱 {'High' if r[top] > 0 else 'Low'} {nice[top]} Group {k}"; k += 1
+        names[seg] = lbl; used.add(lbl)
+    return names
+
+
 # ════════════════════════════════════════════════════════════════════
 # SIDEBAR
 # ════════════════════════════════════════════════════════════════════
@@ -260,7 +292,7 @@ with tabs[0]:
                      template=PLOTLY_TEMPLATE)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                           font_color="#c8e6c9", coloraxis_showscale=False)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     with c2:
         # WTP by region
@@ -271,7 +303,7 @@ with tabs[0]:
                      template=PLOTLY_TEMPLATE)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                           font_color="#c8e6c9", coloraxis_showscale=False)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     c3, c4 = st.columns(2)
 
@@ -286,7 +318,7 @@ with tabs[0]:
                                  "Purchase_Intent":"Intent"},
                          template=PLOTLY_TEMPLATE)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     with c4:
         # Channel distribution pie
@@ -297,7 +329,7 @@ with tabs[0]:
                      color_discrete_sequence=GREEN_QUAL,
                      template=PLOTLY_TEMPLATE, hole=0.4)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     # Correlation heatmap
     st.markdown("<div class='section-header'><h3>🔥 Correlation Heatmap</h3></div>", unsafe_allow_html=True)
@@ -307,10 +339,10 @@ with tabs[0]:
     fig = px.imshow(corr, text_auto=".2f", color_continuous_scale="RdYlGn",
                     title="Feature Correlation Matrix", template=PLOTLY_TEMPLATE, aspect="auto")
     fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9", height=480)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, use_container_width=True)
 
     st.markdown("<div class='section-header'><h3>🗃️ Raw Dataset Preview</h3></div>", unsafe_allow_html=True)
-    st.dataframe(df.head(50), width="stretch", height=300)
+    st.dataframe(df.head(50), use_container_width=True, height=300)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -373,7 +405,7 @@ with tabs[1]:
                             x=["No Intent","Intent"], y=["No Intent","Intent"],
                             title="Confusion Matrix", template=PLOTLY_TEMPLATE)
             fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(fig, use_container_width=True)
 
         with cb:
             # Feature Importance
@@ -385,7 +417,7 @@ with tabs[1]:
                          color="Importance", color_continuous_scale=GREEN_SEQ,
                          title="Feature Importance", template=PLOTLY_TEMPLATE)
             fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9", coloraxis_showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(fig, use_container_width=True)
 
         # ROC-like probability distribution
         prob_df = pd.DataFrame({"Probability": y_prob, "Actual": y_test.values})
@@ -395,7 +427,7 @@ with tabs[1]:
                            title="Predicted Probability Distribution by Class",
                            template=PLOTLY_TEMPLATE)
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     # ── Live Prediction ──────────────────────────────────────────────
     st.markdown("<div class='section-header'><h3>🔮 Live Consumer Prediction</h3></div>", unsafe_allow_html=True)
@@ -458,7 +490,7 @@ with tabs[2]:
     fig_elbow.update_traces(line_color="#69f0ae", marker_color="#69f0ae")
     fig_elbow.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
     with col_s2:
-        st.plotly_chart(fig_elbow, width="stretch")
+        st.plotly_chart(fig_elbow, use_container_width=True)
 
     # Final segmentation
     scaler_s = StandardScaler()
@@ -478,7 +510,7 @@ with tabs[2]:
                          title=f"Consumer Segments in PCA Space (K={k})",
                          template=PLOTLY_TEMPLATE, opacity=0.75)
     fig_pca.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-    st.plotly_chart(fig_pca, width="stretch")
+    st.plotly_chart(fig_pca, use_container_width=True)
 
     # Segment profiles
     seg_profile = df.groupby("Segment")[seg_features + ["Purchase_Intent"]].mean().round(2)
@@ -486,14 +518,14 @@ with tabs[2]:
     seg_profile["Purchase_Rate_%"] = (df.groupby("Segment")["Purchase_Intent"].mean() * 100).round(1)
 
     st.markdown("<div class='section-header'><h3>📋 Segment Profiles</h3></div>", unsafe_allow_html=True)
-    st.dataframe(seg_profile.style.background_gradient(cmap="Greens"), width="stretch")
+    st.dataframe(seg_profile.style.background_gradient(cmap="Greens"), use_container_width=True)
 
     # Radar chart per segment
     radar_cols = ["Env_Concern","Eco_Knowledge","Brand_Trust","Social_Influence","Digital_Engagement"]
     fig_radar = go.Figure()
     for seg in sorted(df["Segment"].unique()):
         vals = seg_profile.loc[seg, radar_cols].tolist()
-        vals += [vals[0]] 
+        vals += [vals[0]]  # close polygon
         fig_radar.add_trace(go.Scatterpolar(
             r=vals, theta=radar_cols + [radar_cols[0]],
             fill="toself", name=f"Segment {seg}",
@@ -508,7 +540,7 @@ with tabs[2]:
         paper_bgcolor="rgba(0,0,0,0)",
         font_color="#c8e6c9",
     )
-    st.plotly_chart(fig_radar, width="stretch")
+    st.plotly_chart(fig_radar, use_container_width=True)
 
     # Segment naming heuristic
     st.markdown("<div class='section-header'><h3>🏷️ AI-Generated Segment Labels</h3></div>", unsafe_allow_html=True)
@@ -518,18 +550,10 @@ with tabs[2]:
         "Low Env + Low Trust":      "😐 Indifferent Conventionals",
         "High Digital + Millennial":"📱 Digital-Native Eco Explorers",
     }
+    seg_names = name_segments(seg_profile, df)
     for i, seg in enumerate(sorted(df["Segment"].unique())):
         row = seg_profile.loc[seg]
-        if row["Env_Concern"] > 6 and row["Brand_Trust"] > 6:
-            lbl = "🌍 Committed Green Champions"
-        elif row["Price_Sensitivity"] > 6.5:
-            lbl = "💸 Budget-Conscious Eco Aspirants"
-        elif row["Env_Concern"] < 4 and row["Brand_Trust"] < 4:
-            lbl = "😐 Indifferent Conventionals"
-        elif row["Digital_Engagement"] > 6:
-            lbl = "📱 Digital-Native Eco Explorers"
-        else:
-            lbl = "🌱 Moderate Green Considerers"
+        lbl = seg_names[seg]
         size = int(seg_profile.loc[seg, "Segment_Size"])
         st.markdown(f"""
         <div class='insight-box'>
@@ -596,7 +620,7 @@ with tabs[3]:
                           x1=yr_test.max(), y1=yr_test.max(),
                           line=dict(color="#f44336", dash="dash"))
             fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(fig, use_container_width=True)
 
         with rcb:
             imp_r = pd.DataFrame({"Feature": reg_features, "Importance": reg.feature_importances_}).sort_values("Importance")
@@ -604,7 +628,7 @@ with tabs[3]:
                          color="Importance", color_continuous_scale=GREEN_SEQ,
                          title="WTP Feature Importance", template=PLOTLY_TEMPLATE)
             fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9", coloraxis_showscale=False)
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(fig, use_container_width=True)
 
         # Residuals
         residuals = yr_test.values - yr_pred
@@ -613,7 +637,7 @@ with tabs[3]:
                                labels={"value":"Residual (Actual - Predicted)"},
                                template=PLOTLY_TEMPLATE)
         fig_res.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-        st.plotly_chart(fig_res, width="stretch")
+        st.plotly_chart(fig_res, use_container_width=True)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -621,14 +645,13 @@ with tabs[3]:
 # ════════════════════════════════════════════════════════════════════
 with tabs[4]:
     st.markdown("<div class='section-header'><h3>🎯 Eco-Brand Strategy Optimizer</h3></div>", unsafe_allow_html=True)
-    st.markdown("Adjust brand levers below. The optimizer scores your strategy against consumer data in real time.")
+    st.markdown("Adjust brand levers below. Each consumer is scored on a fixed 0-100 scale (100 = best possible alignment), so different strategies can be compared directly. This is a rule-based scoring model (Eq. 5 in the paper), not a trained ML model.")
 
     so1, so2, so3 = st.columns(3)
     with so1:
         st.markdown("**🌿 Green Positioning**")
         cert_level     = st.slider("Eco-Certification Level",       0, 10, 6)
         transparency   = st.slider("Supply Chain Transparency",     0, 10, 7)
-        recycled_pct   = st.slider("Recycled Material Usage (%)",   0, 100, 40)
 
     with so2:
         st.markdown("**📣 Marketing Mix**")
@@ -639,8 +662,7 @@ with tabs[4]:
     with so3:
         st.markdown("**💵 Pricing Strategy**")
         price_premium  = st.slider("Planned Price Premium (%)",     0, 50, 15)
-        loyalty_prog   = st.slider("Loyalty Programme Strength",    0, 10, 5)
-        community_inv  = st.slider("Community Involvement Score",   0, 10, 5)
+        align_threshold = st.slider("High-alignment threshold (score)", 10, 90, 40, 5)
 
     if st.button("⚡ Optimize & Score Strategy"):
         # Score consumer alignment
@@ -652,15 +674,18 @@ with tabs[4]:
             df["Social_Influence"]   * (influencer_use / 10) * 1.0 +
             (10 - df["Price_Sensitivity"]) * max(0, (1 - price_premium/50)) * 1.5
         )
-        df["Strategy_Score"] = ((df["Strategy_Score"] - df["Strategy_Score"].min()) /
-                                 (df["Strategy_Score"].max() - df["Strategy_Score"].min()) * 100).round(1)
+        # Fixed scale: 100 = maximum possible score (all levers at maximum, consumer at 10 on every
+        # attribute, price sensitivity 0). The same scale is used for every strategy, so scores of
+        # different strategies can be compared directly.
+        MAX_SCORE = 10*2.0 + 10*1.5 + 10*1.5 + 10*1.5 + 10*1.0 + 10*1.5
+        df["Strategy_Score"] = (df["Strategy_Score"] / MAX_SCORE * 100).round(1)
 
         overall = df["Strategy_Score"].mean()
-        high_align = (df["Strategy_Score"] > 65).mean() * 100
+        high_align = (df["Strategy_Score"] >= align_threshold).mean() * 100
 
         m1, m2, m3 = st.columns(3)
         m1.markdown(f"<div class='metric-card'><h2>{overall:.1f}/100</h2><p>Overall Strategy Score</p></div>", unsafe_allow_html=True)
-        m2.markdown(f"<div class='metric-card'><h2>{high_align:.1f}%</h2><p>High-Alignment Consumers</p></div>", unsafe_allow_html=True)
+        m2.markdown(f"<div class='metric-card'><h2>{high_align:.1f}%</h2><p>Consumers ≥ threshold</p></div>", unsafe_allow_html=True)
         m3.markdown(f"<div class='metric-card'><h2>{price_premium}%</h2><p>Planned Premium</p></div>", unsafe_allow_html=True)
 
         # Score distribution
@@ -670,11 +695,11 @@ with tabs[4]:
         fig.add_vline(x=overall, line_color="#ffea00", line_dash="dash",
                       annotation_text=f"Mean={overall:.1f}", annotation_font_color="#ffea00")
         fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9")
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
         # Radar of strategy levers
-        levers = ["Cert Level","Transparency","Digital Budget","Edu Content","Influencer","Loyalty","Community"]
-        vals   = [cert_level, transparency, digital_budget/10, edu_content, influencer_use, loyalty_prog, community_inv]
+        levers = ["Cert Level","Transparency","Digital Budget","Edu Content","Influencer","Low Premium"]
+        vals   = [cert_level, transparency, digital_budget/10, edu_content, influencer_use, max(0, 10 - price_premium/5)]
         vals  += [vals[0]]
         fig_r = go.Figure(go.Scatterpolar(
             r=vals, theta=levers+[levers[0]],
@@ -687,7 +712,7 @@ with tabs[4]:
             title="Brand Strategy Radar", template=PLOTLY_TEMPLATE,
             paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9"
         )
-        st.plotly_chart(fig_r, width="stretch")
+        st.plotly_chart(fig_r, use_container_width=True)
 
         # Recommendations
         st.markdown("<div class='section-header'><h3>📌 AI-Driven Recommendations</h3></div>", unsafe_allow_html=True)
@@ -696,9 +721,9 @@ with tabs[4]:
         if transparency < 6:   recs.append(("⚠️", "Increase supply chain transparency. Brand Trust is the #2 driver of purchase intent."))
         if digital_budget < 40:recs.append(("⚠️", "Increase digital budget. Social Media is the top channel — under-indexing here loses reach."))
         if price_premium > 30: recs.append(("🚨", f"Price premium of {price_premium}% may alienate price-sensitive segments. Consider tiered pricing."))
-        if edu_content < 5:    recs.append(("💡", "Invest in eco-education content — it raises Eco Knowledge which lifts WTP by ~0.8% per point."))
+        if edu_content < 5:    recs.append(("💡", "Invest in eco-education content — it raises Eco Knowledge which lifts WTP by ~0.5% per point."))
         if influencer_use > 7: recs.append(("✅", "Strong influencer strategy — Social Influence is a key driver for Gen-Z and Millennials."))
-        if overall > 70:       recs.append(("🏆", f"Excellent strategy score of {overall:.1f}! This configuration aligns with {high_align:.1f}% of consumers."))
+        if overall > 40:       recs.append(("🏆", f"Strong strategy score of {overall:.1f}/100! {high_align:.1f}% of consumers score at or above {align_threshold}."))
 
         if not recs:
             recs.append(("✅","Your strategy is well-balanced across all levers."))
@@ -718,7 +743,7 @@ with tabs[5]:
     <div class='insight-box'>
     📐 <b>Prescriptive Analytics</b> goes beyond descriptive (what happened) and predictive (what will happen)
     — it recommends <b>optimal actions</b>. This section simulates policy scenarios and computes their impact
-    on purchase intent and WTP using the trained models.
+    on purchase intent and WTP, both with the data-generating formulas (ground truth) and with trained models.
     </div>""", unsafe_allow_html=True)
 
     # Scenario simulation
@@ -759,14 +784,49 @@ with tabs[5]:
         ).mean()
         df_scenario["Intent_new"] = (score_new > threshold).astype(int)
 
-        delta_intent = (df_scenario["Intent_new"].mean() - df["Purchase_Intent"].mean()) * 100
-        delta_wtp    = df_scenario["WTP_new"].mean() - df["WTP_Premium_Pct"].mean()
+        # Baseline computed the SAME way (noise-free formula), so the delta reflects only the intervention
+        score_old = (
+            0.30*df["Env_Concern"] + 0.20*df["Eco_Knowledge"] +
+            0.15*df["Brand_Trust"] + 0.10*df["Social_Influence"] -
+            0.15*df["Price_Sensitivity"]
+        )
+        base_intent = (score_old > threshold).mean() * 100
+        base_wtp = (
+            5 + 0.8*df["Env_Concern"] + 0.5*df["Eco_Knowledge"] +
+            0.6*df["Brand_Trust"] - 0.4*df["Price_Sensitivity"] +
+            0.3*df["Social_Influence"]
+        ).clip(0,50).mean()
+
+        delta_intent = df_scenario["Intent_new"].mean()*100 - base_intent
+        delta_wtp    = df_scenario["WTP_new"].mean() - base_wtp
+
+        # Same scenario estimated with TRAINED models (as a data-driven system would do in practice)
+        m_feats = ["Env_Concern","Eco_Knowledge","Social_Influence",
+                   "Price_Sensitivity","Brand_Trust","Digital_Engagement","Age","Income"]
+        m_scaler = StandardScaler().fit(df[m_feats])
+        m_clf = GradientBoostingClassifier(n_estimators=100, random_state=42).fit(
+            m_scaler.transform(df[m_feats]), df["Purchase_Intent"])
+        m_reg = GradientBoostingRegressor(n_estimators=100, max_depth=3, random_state=42).fit(
+            df[m_feats], df["WTP_Premium_Pct"])
+        model_intent_base = m_clf.predict(m_scaler.transform(df[m_feats])).mean()*100
+        model_intent_new  = m_clf.predict(m_scaler.transform(df_scenario[m_feats])).mean()*100
+        model_wtp_base = m_reg.predict(df[m_feats]).mean()
+        model_wtp_new  = m_reg.predict(df_scenario[m_feats]).mean()
 
         sm1, sm2, sm3, sm4 = st.columns(4)
-        sm1.markdown(f"<div class='metric-card'><h2>{df['Purchase_Intent'].mean()*100:.1f}%</h2><p>Baseline Intent</p></div>", unsafe_allow_html=True)
+        sm1.markdown(f"<div class='metric-card'><h2>{base_intent:.1f}%</h2><p>Baseline Intent</p></div>", unsafe_allow_html=True)
         sm2.markdown(f"<div class='metric-card'><h2>{df_scenario['Intent_new'].mean()*100:.1f}%</h2><p>Scenario Intent</p></div>", unsafe_allow_html=True)
         sm3.markdown(f"<div class='metric-card'><h2>{delta_intent:+.1f}pp</h2><p>Intent Δ</p></div>", unsafe_allow_html=True)
         sm4.markdown(f"<div class='metric-card'><h2>{delta_wtp:+.2f}%</h2><p>WTP Premium Δ</p></div>", unsafe_allow_html=True)
+
+        st.markdown(f"""
+        <div class='insight-box'>
+        <b>Formula-based (ground truth):</b> intent {base_intent:.1f}% → {df_scenario['Intent_new'].mean()*100:.1f}%
+        ({delta_intent:+.1f} pp), WTP {base_wtp:.2f}% → {df_scenario['WTP_new'].mean():.2f}% ({delta_wtp:+.2f} pp)<br>
+        <b>Trained-model estimate (Gradient Boosting):</b> intent {model_intent_base:.1f}% → {model_intent_new:.1f}%
+        ({model_intent_new-model_intent_base:+.1f} pp), WTP {model_wtp_base:.2f}% → {model_wtp_new:.2f}%
+        ({model_wtp_new-model_wtp_base:+.2f} pp)
+        </div>""", unsafe_allow_html=True)
 
         # Before / After comparison
         compare_df = pd.DataFrame({
@@ -774,7 +834,7 @@ with tabs[5]:
             "Baseline": [
                 df["Env_Concern"].mean(), df["Eco_Knowledge"].mean(),
                 df["Brand_Trust"].mean(), df["Price_Sensitivity"].mean(),
-                df["WTP_Premium_Pct"].mean(), df["Purchase_Intent"].mean()*100
+                base_wtp, base_intent
             ],
             "Scenario": [
                 df_scenario["Env_Concern"].mean(), df_scenario["Eco_Knowledge"].mean(),
@@ -791,10 +851,13 @@ with tabs[5]:
         fig_comp.update_layout(barmode="group", title="Baseline vs Scenario Comparison",
                                 template=PLOTLY_TEMPLATE, paper_bgcolor="rgba(0,0,0,0)",
                                 font_color="#c8e6c9")
-        st.plotly_chart(fig_comp, width="stretch")
+        st.plotly_chart(fig_comp, use_container_width=True)
 
         # Prescriptive decision table
-        st.markdown("<div class='section-header'><h3>📋 Prescriptive Decision Matrix</h3></div>", unsafe_allow_html=True)
+        st.markdown("<div class='section-header'><h3>📋 Prescriptive Decision Matrix (illustrative)</h3></div>", unsafe_allow_html=True)
+        st.markdown("<div class='warning-box'>Impact, cost and expected outcomes in this table are illustrative "
+                    "planning assumptions, not model outputs. Only the rows linked to the sliders above use "
+                    "simulated values.</div>", unsafe_allow_html=True)
         actions = [
             ("Eco-Certification Drive",     "High",   "Low",    f"+{1.2*cert_level/10:.1f}% WTP"),
             ("Influencer Campaign",          "Medium", "Medium", "+8% Social Influence reach"),
@@ -805,13 +868,13 @@ with tabs[5]:
             ("Sustainable Packaging Push",   "Medium", "Medium", "+Env Concern Alignment"),
             ("Transparency Report Launch",   "High",   "Low",    f"+{baseline_trust:.1f} Brand Trust pts"),
         ]
-        action_df = pd.DataFrame(actions, columns=["Action","Impact","Cost","Expected Outcome"])
+        action_df = pd.DataFrame(actions, columns=["Action","Impact (assumed)","Cost (assumed)","Expected Outcome (illustrative)"])
         st.dataframe(action_df.style.apply(
             lambda col: ["background-color: rgba(105,240,174,0.15)" if v=="High" else
                          "background-color: rgba(255,193,7,0.1)"   if v=="Medium" else
                          "background-color: rgba(244,67,54,0.1)"   for v in col]
-            if col.name in ["Impact","Cost"] else [""]*len(col), axis=0
-        ), width="stretch")
+            if col.name in ["Impact (assumed)","Cost (assumed)"] else [""]*len(col), axis=0
+        ), use_container_width=True)
 
     # ROI Simulation
     st.markdown("---")
@@ -843,9 +906,9 @@ with tabs[5]:
                          color="ROI_%", color_continuous_scale=GREEN_DIV,
                          title="Estimated ROI % by Channel", template=PLOTLY_TEMPLATE)
         fig_roi.update_layout(paper_bgcolor="rgba(0,0,0,0)", font_color="#c8e6c9", coloraxis_showscale=False)
-        st.plotly_chart(fig_roi, width="stretch")
+        st.plotly_chart(fig_roi, use_container_width=True)
 
-    st.dataframe(roi_df.round(1), width="stretch")
+    st.dataframe(roi_df.round(1), use_container_width=True)
 
     total_rev = roi_df["Est_Revenue_$"].sum()
     total_roi = (total_rev - budget) / budget * 100

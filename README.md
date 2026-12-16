@@ -66,7 +66,7 @@ A browser window will open automatically at http://localhost:8501
 | 🤖 Purchase Intent | Classifier + Live Prediction | Random Forest, Gradient Boosting, Logistic Regression |
 | 👥 Segmentation | Consumer clusters + Radar | K-Means, PCA |
 | 💰 WTP Regression | Willingness-to-Pay prediction | Gradient Boosting Regressor |
-| 🎯 Strategy Optimizer | Brand lever scoring | Rule-based scoring engine |
+| 🎯 Strategy Optimizer | Brand lever scoring (fixed 0-100 scale) | Rule-based scoring engine |
 | 📈 Prescriptive | Scenario simulation + ROI | Decision matrix + simulation |
 
 ---
@@ -89,6 +89,9 @@ A browser window will open automatically at http://localhost:8501
 ```
 eco_branding/
 ├── app.py            ← Main application (all code here)
+├── eco_results.py    ← Produces every number and figure for the paper (python eco_results.py)
+├── paper_results/    ← Output of eco_results.py: Eco_Paper_Results.xlsx + figures
+├── CHANGES.md        ← What was fixed and what must change in the paper
 ├── requirements.txt  ← Library list
 └── README.md         ← This file
 ```
