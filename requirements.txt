@@ -4,6 +4,5 @@ numpy
 plotly
 scikit-learn
 scipy
-statsmodels
 matplotlib
 openpyxl
